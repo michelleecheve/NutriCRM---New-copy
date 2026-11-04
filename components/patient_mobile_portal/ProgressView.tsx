@@ -42,7 +42,10 @@ function calcCompliance(trackingData: Record<string, any>): { completed: number 
     if (!day || typeof day !== 'object') continue;
     for (const meal of Object.values(day)) {
       if (!meal || typeof meal !== 'object') continue;
-      if ('completed' in (meal as any) && (meal as any).completed === true) completed++;
+      if ('completed' in (meal as any)) {
+        if ((meal as any).completed === true) completed++;
+        else if ((meal as any).completed === 'partial') completed += 0.5;
+      }
     }
   }
   return { completed };

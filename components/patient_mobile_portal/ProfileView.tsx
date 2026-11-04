@@ -17,6 +17,7 @@ interface Props {
   patient: PortalPatient;
   nutritionist: PortalNutritionist;
   activeTracking: TrackingRow | null;
+  onPatientUpdate?: (updates: { portalGoal?: string }) => void;
 }
 
 function tzKey(token: string): string {
@@ -94,11 +95,13 @@ export const ProfileView: React.FC<Props> = ({
   patient,
   nutritionist,
   activeTracking,
+  onPatientUpdate,
 }) => {
   // ── Goal editing ──
   const [goalText, setGoalText] = useState(patient.portalGoal ?? "");
   const [editingGoal, setEditingGoal] = useState(false);
   const [savingGoal, setSavingGoal] = useState(false);
+  const [goalError, setGoalError] = useState<string | null>(null);
 
   // ── Timezone ──
   const [timezone, setTimezone] = useState<string>(() => {
@@ -112,12 +115,17 @@ export const ProfileView: React.FC<Props> = ({
 
   async function handleSaveGoal() {
     setSavingGoal(true);
+    setGoalError(null);
     try {
-      await supabase
-        .from("patients")
-        .update({ portal_goal: goalText || null })
-        .eq("id", patient.id);
+      const { error } = await supabase.rpc("update_portal_goal", {
+        p_token: token,
+        p_goal: goalText.trim() || null,
+      });
+      if (error) throw error;
+      onPatientUpdate?.({ portalGoal: goalText.trim() || undefined });
       setEditingGoal(false);
+    } catch {
+      setGoalError("No se pudo guardar tu objetivo. Intenta de nuevo.");
     } finally {
       setSavingGoal(false);
     }
@@ -146,27 +154,18 @@ export const ProfileView: React.FC<Props> = ({
         }}
       >
         <div style={{ paddingTop: "max(28px, env(safe-area-inset-top))" }}>
-          <div className="px-5 pb-8 flex flex-col items-center text-center">
-            {/* Avatar */}
-            <div
-              className="w-20 h-20 rounded-full flex items-center justify-center mb-4"
-              style={{
-                backgroundColor: "rgba(110,231,183,0.12)",
-                border: "2px solid rgba(110,231,183,0.22)",
-              }}
-            >
-              <span
-                className="font-black"
-                style={{ color: "#6EE7B7", fontSize: "34px", lineHeight: 1 }}
-              >
-                {patient.firstName.charAt(0).toUpperCase()}
-              </span>
-            </div>
+          <div className="px-5 pt-6 pb-10 flex flex-col items-center justify-center text-center">
+            {/* Mascot */}
+            <img
+              src="/client-portal-icon.png"
+              alt=""
+              className="w-24 h-24 rounded-full object-cover mb-4"
+            />
 
             {/* Name */}
             <h1
               className="font-black text-white"
-              style={{ fontSize: "22px", lineHeight: 1.2 }}
+              style={{ fontSize: "26px", lineHeight: 1.2 }}
             >
               {patient.firstName} {patient.lastName}
             </h1>
@@ -264,6 +263,9 @@ export const ProfileView: React.FC<Props> = ({
                   Cancelar
                 </button>
               </div>
+              {goalError && (
+                <p className="text-xs mt-2" style={{ color: "#DC2626" }}>{goalError}</p>
+              )}
             </div>
           ) : (
             <p

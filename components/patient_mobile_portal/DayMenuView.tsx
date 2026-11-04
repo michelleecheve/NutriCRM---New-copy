@@ -30,6 +30,18 @@ const DAYS = [
 const WATER_KEY = 'agua_vasos';
 const WATER_GLASSES = 12;
 
+// Anotador de porciones faltantes del día: tracking_data[fecha][MISSING_KEY] = { lacteos: n, ... }.
+// Tampoco lleva `completed`, así que no entra en el conteo de comidas ni en la racha.
+const MISSING_KEY = 'porciones_faltantes';
+const MISSING_GROUPS = [
+  { key: 'lacteos',   label: 'Lácteos',   color: '#0EA5E9', border: '#BAE6FD' },
+  { key: 'vegetales', label: 'Vegetales', color: '#22C55E', border: '#BBF7D0' },
+  { key: 'frutas',    label: 'Frutas',    color: '#F97316', border: '#FED7AA' },
+  { key: 'cereales',  label: 'Cereales',  color: '#EAB308', border: '#FEF08A' },
+  { key: 'carnes',    label: 'Carnes',    color: '#EF4444', border: '#FECACA' },
+  { key: 'grasas',    label: 'Grasas',    color: '#A855F7', border: '#E9D5FF' },
+] as const;
+
 const DEFAULT_MEAL_ORDER = ['desayuno', 'refaccion1', 'almuerzo', 'refaccion2', 'cena'];
 
 const MEAL_LABELS: Record<string, string> = {
@@ -112,7 +124,9 @@ function getWeekStats(
     } else {
       total += mm.length;
       for (const m of mm) {
-        if (trackingData[date]?.[m.key]?.completed === true) done++;
+        const c = trackingData[date]?.[m.key]?.completed;
+        if (c === true) done++;
+        else if (c === 'partial') done += 0.5;
       }
     }
   }
@@ -261,7 +275,8 @@ export const DayMenuView: React.FC<Props> = ({
 
   const totalPointsEarned = Object.values(localTracking).reduce((acc, dayData) => {
     if (!dayData || typeof dayData !== 'object') return acc;
-    return acc + Object.values(dayData as Record<string, any>).filter((m: any) => m?.completed === true).length;
+    return acc + Object.values(dayData as Record<string, any>).reduce(
+      (sum: number, m: any) => sum + (m?.completed === true ? 1 : m?.completed === 'partial' ? 0.5 : 0), 0);
   }, 0);
 
   const isToday = (weekIdx: number, pos: number) =>
@@ -380,7 +395,13 @@ export const DayMenuView: React.FC<Props> = ({
               Tu menú de hoy está listo
             </p>
           </div>
-          <span style={{ color: 'rgba(255,255,255,0.45)', flexShrink: 0, marginTop: '4px' }}>
+          <span style={{
+            color: '#6EE7B7', flexShrink: 0, marginTop: '2px',
+            width: '34px', height: '34px', borderRadius: '50%',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            backgroundColor: 'rgba(110,231,183,0.14)',
+            border: '1.5px solid rgba(110,231,183,0.4)',
+          }}>
             {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
           </span>
         </div>
@@ -423,7 +444,7 @@ export const DayMenuView: React.FC<Props> = ({
                 Comidas
               </span>
               <span style={{ color: '#6EE7B7', fontSize: '11px', fontWeight: 700 }}>
-                {mealsDone}/{mealsTotal}
+                {mealsPct}%
               </span>
             </div>
             <div style={{ height: '4px', backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: '99px', overflow: 'hidden' }}>
@@ -820,6 +841,67 @@ export const DayMenuView: React.FC<Props> = ({
               </div>
             );
           })()}
+
+          {/* Porciones que me faltaron hoy: anotador con +/- por grupo */}
+          {((selectedDay.key === 'domingo' && isDomingoLibre(menu)) || meals.length > 0) && (() => {
+            const missing: Record<string, number> = localTracking[dateKey]?.[MISSING_KEY] ?? {};
+            const missingSaving = savingKeys.has(`${dateKey}_${MISSING_KEY}`);
+            const totalMissing = MISSING_GROUPS.reduce((s, g) => s + (missing[g.key] ?? 0), 0);
+            const setCount = (groupKey: string, n: number) => {
+              // handleUpdate mezcla con lo previo, así que los ceros se guardan explícitos
+              handleUpdate(MISSING_KEY, { [groupKey]: Math.max(0, n) } as any);
+            };
+            return (
+              <div style={{
+                padding: '14px',
+                borderRadius: '16px',
+                backgroundColor: 'white',
+                border: `1px solid ${totalMissing > 0 ? '#FED7AA' : '#E5E7EB'}`,
+                boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
+                opacity: missingSaving ? 0.65 : 1,
+                transition: 'all 0.2s ease',
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+                  <div>
+                    <p style={{ fontSize: '14px', fontWeight: 700, color: '#1F2937', margin: 0 }}>Porciones que me faltaron</p>
+                    <p style={{ fontSize: '11px', color: '#9CA3AF', margin: 0, marginTop: '2px' }}>Anota lo que no alcanzaste a comer hoy</p>
+                  </div>
+                  {totalMissing > 0 && (
+                    <span style={{ fontSize: '12px', fontWeight: 800, color: '#EA580C', flexShrink: 0 }}>{totalMissing}</span>
+                  )}
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                  {MISSING_GROUPS.map(g => {
+                    const n = missing[g.key] ?? 0;
+                    return (
+                      <div key={g.key} style={{
+                        padding: '6px 4px', borderRadius: '12px', textAlign: 'center',
+                        backgroundColor: n > 0 ? `${g.border}55` : '#F9FAFB',
+                        border: `1.5px solid ${n > 0 ? g.border : '#F1F5F9'}`,
+                      }}>
+                        <p style={{ fontSize: '10px', fontWeight: 700, color: g.color, margin: 0 }}>{g.label}</p>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '4px' }}>
+                          <button
+                            onClick={() => setCount(g.key, n - 0.5)}
+                            disabled={missingSaving || isPastDay || n === 0}
+                            aria-label={`Quitar porción de ${g.label}`}
+                            style={{ width: 26, height: 26, borderRadius: '50%', border: 'none', backgroundColor: 'white', color: '#6B7280', fontSize: '16px', fontWeight: 700, lineHeight: 1, opacity: n === 0 || isPastDay ? 0.35 : 1 }}
+                          >−</button>
+                          <span style={{ fontSize: '15px', fontWeight: 800, color: n > 0 ? g.color : '#D1D5DB' }}>{n}</span>
+                          <button
+                            onClick={() => setCount(g.key, n + 0.5)}
+                            disabled={missingSaving || isPastDay}
+                            aria-label={`Agregar porción de ${g.label}`}
+                            style={{ width: 26, height: 26, borderRadius: '50%', border: 'none', backgroundColor: g.color, color: 'white', fontSize: '16px', fontWeight: 700, lineHeight: 1, opacity: isPastDay ? 0.35 : 1 }}
+                          >+</button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {/* ─── Tabla de Porciones ─────────────────────────────────────────── */}
@@ -927,28 +1009,6 @@ export const DayMenuView: React.FC<Props> = ({
                   boxShadow: '0 2px 10px rgba(0,0,0,0.06)',
                   overflow: 'hidden',
                 }}>
-                  {/* Color legend row */}
-                  <div style={{
-                    padding: '12px 16px 10px',
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    gap: '6px',
-                    backgroundColor: '#1A2E25',
-                  }}>
-                    {GROUPS.map(g => (
-                      <div key={g.key} style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        padding: '3px 10px',
-                        borderRadius: '999px',
-                        border: `1.5px solid ${g.border}`,
-                        backgroundColor: 'rgba(255,255,255,0.08)',
-                      }}>
-                        <span style={{ fontSize: '10px', fontWeight: 700, color: g.border }}>{g.label}</span>
-                      </div>
-                    ))}
-                  </div>
-
                   {/* Scrollable table */}
                   <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: '4px' }}>
                     <table style={{ width: '100%', minWidth: '580px', borderCollapse: 'collapse' }}>
@@ -968,16 +1028,15 @@ export const DayMenuView: React.FC<Props> = ({
                           }}>Tiempo</th>
                           {GROUPS.map(g => (
                             <th key={g.key} style={{
-                              padding: '12px 16px',
+                              padding: '12px 8px',
                               textAlign: 'center',
-                              fontSize: '10px',
+                              fontSize: '11px',
                               fontWeight: 700,
                               color: g.border,
-                              letterSpacing: '0.04em',
                               whiteSpace: 'nowrap',
                               minWidth: '72px',
                               backgroundColor: '#1A2E25',
-                            }}>{g.short}</th>
+                            }}>{g.label}</th>
                           ))}
                         </tr>
                       </thead>

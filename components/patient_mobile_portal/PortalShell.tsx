@@ -147,6 +147,7 @@ function calcCompliance(trackingData: Record<string, any>): {
       if ("completed" in (meal as any)) {
         total++;
         if ((meal as any).completed === true) completed++;
+        else if ((meal as any).completed === 'partial') completed += 0.5;
       }
     }
   }
@@ -401,6 +402,7 @@ export const PortalShell: React.FC<Props> = ({
               patient={patient}
               nutritionist={nutritionist}
               activeTracking={activeTracking}
+              onPatientUpdate={onPatientUpdate}
             />
           )}
         </div>
