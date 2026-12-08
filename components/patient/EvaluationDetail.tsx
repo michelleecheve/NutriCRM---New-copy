@@ -16,9 +16,12 @@ import {
   X,
   Eye,
   EyeOff,
+  Loader2,
+  CheckCircle,
 } from 'lucide-react';
 import { store } from '../../services/store';
 import { SaveButton } from '../SaveButton';
+import { useSave } from '../../hooks/useSave';
 import { supabaseService } from '../../services/supabaseService';
 import { DietaryCard } from './DietaryCard';
 import { DietaryForm } from './DietaryForm';
@@ -247,6 +250,8 @@ export const EvaluationDetail: React.FC<{
     return draft.title !== t || draft.date !== selected.date;
   }, [selected, draft]);
 
+  const { save: saveHeader, isSaving: isSavingHeader, savedOk: savedHeaderOk } = useSave();
+
   const handleSave = async () => {
     if (!selected || !draft) return;
     setErrorMsg('');
@@ -257,6 +262,7 @@ export const EvaluationDetail: React.FC<{
       });
     } catch (e: any) {
       setErrorMsg(e?.message ?? 'No se pudo guardar la evaluación.');
+      throw e; // para que useSave no muestre "¡Guardado!" si falló
     }
   };
 
@@ -429,16 +435,6 @@ export const EvaluationDetail: React.FC<{
                 />
               </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button type="button" onClick={handleSave} disabled={!hasChanges}
-                title="Se Activa Guardar Si Cambias Nombre o Fecha de Evaluación"
-                className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl font-bold text-sm transition-colors ${
-                  hasChanges ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                }`}>
-                <Save className="w-4 h-4" />
-                Guardar
-              </button>
-            </div>
           </div>
 
           {errorMsg && (
@@ -456,6 +452,16 @@ export const EvaluationDetail: React.FC<{
                   className="mt-2 w-full bg-white border border-slate-200 rounded-xl px-3 py-2 font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-200"
                 />
               </div>
+            </div>
+            <div className="mt-4 flex justify-end">
+              <button type="button" onClick={() => saveHeader(handleSave)} disabled={!hasChanges || isSavingHeader}
+                title="Se activa si cambias el nombre o la fecha de la evaluación"
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold text-xs transition-colors ${
+                  hasChanges || isSavingHeader || savedHeaderOk ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                }`}>
+                {isSavingHeader ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : savedHeaderOk ? <CheckCircle className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
+                {isSavingHeader ? 'Guardando...' : savedHeaderOk ? '¡Guardado!' : 'Guardar nombre y fecha de evaluación'}
+              </button>
             </div>
           </div>
         </div>
@@ -487,7 +493,7 @@ export const EvaluationDetail: React.FC<{
                 className="w-full min-h-[150px] p-4 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 font-medium outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-300 transition-all resize-y"
               />
               <div className="mt-4 flex justify-end">
-                <SaveButton onSave={handleNotesSave} size="sm" />
+                <SaveButton onSave={handleNotesSave} label="Guardar notas" size="sm" />
               </div>
             </div>
           )}

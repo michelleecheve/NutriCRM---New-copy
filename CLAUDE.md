@@ -248,6 +248,14 @@ id (uuid, PK), email (text), requested_at (timestamptz, default now())
 ```
 > 🆕 Agregada 2026-08 [PENDIENTE — ejecutar el SQL indicado por Claude en el Dashboard de Supabase]: registra cada intento de "olvidé mi contraseña" para que la Edge Function `send-password-reset` pueda limitar a 3 intentos por correo cada 15 minutos y evitar spam de correos / agotar la cuota de Resend. Solo la escribe/lee el `service_role` desde la Edge Function — RLS activo, sin policies (nadie más tiene acceso). No tiene `owner_id`: no pertenece a ningún usuario, es infraestructura anti-abuso.
 
+### `trash` (papelera)
+```
+id (uuid, PK), source_table (text), row_id (text), row_data (jsonb),
+owner_id (uuid), patient_id (uuid), evaluation_id (uuid),
+deleted_at (timestamptz, default now()), deleted_by (uuid)
+```
+> 🆕 Agregada 2026-12 (`supabase/01_trash.sql` ya ejecutado en Supabase, 14 triggers verificados): cada fila borrada de patients, evaluations, measurements, bioimpedancia_measurements, dietary_evaluations, somatotypes, menus, menu_templates, menu_references, menu_recommendations, patient_digital_tracking, patient_files, appointments e invoices se copia aquí vía trigger `BEFORE DELETE` (`trash_capture`), incluyendo borrados en cascada. Se restaura con la función RPC `restore_trash(p_ids uuid[])`. RLS: cada usuario solo ve/borra lo suyo (`owner_id = auth.uid()`); el cliente no inserta, solo el trigger. Borrar de `trash` = eliminación permanente.
+
 ---
 
 ## Arquitectura y patrones

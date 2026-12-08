@@ -15,6 +15,7 @@ import { Menus } from './pages/Menus';
 import { Ayuda } from './pages/Ayuda';
 import { AyudaRecepcionista } from './pages/AyudaRecepcionista';
 import { AdminPanel } from './pages/Admin';
+import { Trash } from './pages/Trash';
 import { AppRoute, UserRole } from './types';
 import { authStore } from './services/authStore';
 import { Landing } from './pages/Landing';
@@ -42,6 +43,7 @@ const PATH_TO_ROUTE: Record<string, string> = {
   '/checkout-success': AppRoute.CHECKOUT_SUCCESS,
   '/dashboard':     AppRoute.DASHBOARD,
   '/admin':         AppRoute.ADMIN,
+  '/trash':         AppRoute.TRASH,
 };
 
 function getInitialRoute(): string {
@@ -231,6 +233,9 @@ function App() {
 
       case AppRoute.ADMIN:
         return <AdminPanel />;
+
+      case AppRoute.TRASH:
+        return <Trash />;
 
       case AppRoute.CHECKOUT_SUCCESS:
         return <CheckoutSuccess onGoToProfile={() => setCurrentRoute(AppRoute.PROFILE)} />;

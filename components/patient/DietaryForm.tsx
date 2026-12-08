@@ -264,7 +264,7 @@ export const DietaryForm: React.FC<{
           </div>
           <div className="flex items-center gap-2">
             <PageGuideButton steps={getDietaryFormGuideSteps()} label="Guía de este formulario" variant="light" />
-            <SaveButton onSave={handleSave} />
+            <SaveButton onSave={handleSave} label="Guardar evaluación dietética" />
             <button onClick={onCancel} className="p-2 hover:bg-slate-100 rounded-full text-slate-400">
               <X className="w-6 h-6" />
             </button>
@@ -455,7 +455,7 @@ export const DietaryForm: React.FC<{
 
         <div className="flex gap-2 sm:gap-3 items-center">
           <div data-tour="dietary-save-btn">
-            <SaveButton onSave={handleSave} />
+            <SaveButton onSave={handleSave} label="Guardar evaluación dietética" />
           </div>
           <button type="button" onClick={onCancel} className="px-3 py-2 sm:px-6 sm:py-3 text-sm bg-white text-slate-500 font-bold rounded-full shadow-lg border border-slate-100 hover:bg-slate-50 transition-colors">
             Cerrar

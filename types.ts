@@ -636,4 +636,5 @@ export enum AppRoute {
   AYUDA             = 'ayuda',
   ADMIN             = 'admin',
   CHECKOUT_SUCCESS  = 'checkout-success',
+  TRASH             = 'trash',
 }

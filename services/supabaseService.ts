@@ -270,10 +270,8 @@ export const supabaseService = {
       .eq('patient_id', patientId);
 
     if (files && files.length > 0) {
-      const paths = files.map((f: any) => f.path).filter(Boolean);
-      if (paths.length > 0) {
-        await supabase.storage.from('patient-data').remove(paths);
-      }
+      // Los archivos físicos del Storage NO se borran aquí: la fila va a la papelera (trash)
+      // y el archivo se elimina solo al borrar permanentemente (purgeTrashItems).
       await supabase.from('patient_files').delete().eq('patient_id', patientId);
     }
 
@@ -820,14 +818,44 @@ export const supabaseService = {
   },
 
   async deletePatientFile(id: string, path: string) {
-    // 1. Eliminar del Storage
-    const { error: storageError } = await supabase.storage
-      .from('patient-data')
-      .remove([path]);
-    if (storageError) console.warn('Error eliminando del Storage:', storageError);
-
-    // 2. Eliminar de la tabla
+    // La fila va a la papelera (trigger). El archivo del Storage se conserva
+    // hasta que se borre permanentemente desde la papelera (purgeTrashItems).
     const { error } = await supabase.from('patient_files').delete().eq('id', id);
+    if (error) throw error;
+  },
+
+  // ─── Papelera (trash) ──────────────────────────────────────────────────────
+
+  async getTrashItems() {
+    const { data, error } = await supabase
+      .from('trash')
+      .select('id, source_table, row_id, row_data, patient_id, evaluation_id, deleted_at')
+      .order('deleted_at', { ascending: false });
+    if (error) throw error;
+    return (data || []) as Array<{
+      id: string; source_table: string; row_id: string | null; row_data: any;
+      patient_id: string | null; evaluation_id: string | null; deleted_at: string;
+    }>;
+  },
+
+  async restoreTrashItems(ids: string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    const { data, error } = await supabase.rpc('restore_trash', { p_ids: ids });
+    if (error) throw error;
+    return (data as number) ?? 0;
+  },
+
+  async purgeTrashItems(items: Array<{ id: string; source_table: string; row_data: any }>) {
+    // 1. Borrar archivos físicos del Storage (solo patient_files)
+    const paths = items
+      .filter(i => i.source_table === 'patient_files' && i.row_data?.path)
+      .map(i => i.row_data.path as string);
+    if (paths.length > 0) {
+      const { error: storageError } = await supabase.storage.from('patient-data').remove(paths);
+      if (storageError) throw storageError;
+    }
+    // 2. Borrar de la papelera = eliminación definitiva
+    const { error } = await supabase.from('trash').delete().in('id', items.map(i => i.id));
     if (error) throw error;
   },
 

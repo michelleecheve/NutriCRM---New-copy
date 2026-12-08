@@ -11,6 +11,7 @@ export const DEFAULT_PERMISSIONS: PagePermission[] = [
   { pageId: 'menus', label: 'Menús', roles: ['admin', 'nutricionista'] },
   { pageId: 'payments', label: 'Pagos', roles: ['admin', 'nutricionista'] },
   { pageId: 'ayuda', label: 'Ayuda', roles: ['admin', 'nutricionista', 'recepcionista'] },
+  { pageId: 'trash', label: 'Papelera', roles: ['admin', 'nutricionista'] },
   {
     pageId: 'calendar',
     label: 'Calendario',

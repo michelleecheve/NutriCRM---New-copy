@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   Calendar, Users, LogOut, HeartPulse,
   ChevronDown, CreditCard, User, Eye, EyeOff, Home,
-  ClipboardList, ShieldCheck, Menu, X, HelpCircle
+  ClipboardList, ShieldCheck, Menu, X, HelpCircle, Trash2
 } from 'lucide-react';
 import { AppRoute, UserProfile } from '../types';
 import { authStore } from '../services/authStore';
@@ -113,6 +113,9 @@ export const Layout: React.FC<LayoutProps> = ({ children, activePage, onNavigate
       <NavItem route={AppRoute.PROFILE} icon={User} label="Perfil" compact={compact} />
       {(role === 'nutricionista' || role === 'admin' || role === 'recepcionista') && (
         <NavItem route={AppRoute.AYUDA} icon={HelpCircle} label="Ayuda" compact={compact} />
+      )}
+      {(role === 'nutricionista' || role === 'admin') && (
+        <NavItem route={AppRoute.TRASH} icon={Trash2} label="Papelera" compact={compact} />
       )}
       {role === 'admin' && (
         <NavItem route={AppRoute.ADMIN} icon={ShieldCheck} label="Administración" compact={compact} />

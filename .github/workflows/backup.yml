@@ -1,0 +1,65 @@
+name: Backup diario de la base de datos
+
+# Hace una copia SOLO DE LECTURA de la base de datos (esquema public) y la sube a Cloudflare R2.
+# No modifica ni borra nada en Supabase. Lo único que borra son backups viejos del bucket (más de 30 días).
+
+on:
+  schedule:
+    - cron: '0 9 * * *'   # 09:00 UTC = 03:00 a.m. en Guatemala
+  workflow_dispatch:       # permite correrlo a mano desde la pestaña Actions
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Instalar cliente PostgreSQL 17
+        run: |
+          sudo sh -c 'echo "deb https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list'
+          wget -qO- https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo tee /etc/apt/trusted.gpg.d/pgdg.asc > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Generar backup (pg_dump, sesión de solo lectura)
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          # Fuerza la sesión a solo lectura: cualquier intento de escribir o borrar falla.
+          PGOPTIONS: '-c default_transaction_read_only=on'
+        run: |
+          FILE="nutriflow_$(date -u +%Y-%m-%d_%H%M).sql.gz"
+          pg_dump "$DB_URL" --schema=public --no-owner --no-privileges | gzip > "$FILE"
+          # Seguridad: un backup casi vacío significa que algo salió mal
+          SIZE=$(stat -c%s "$FILE")
+          echo "Tamaño del backup: $SIZE bytes"
+          if [ "$SIZE" -lt 5000 ]; then
+            echo "El backup es sospechosamente pequeño. Abortando."
+            exit 1
+          fi
+          echo "BACKUP_FILE=$FILE" >> "$GITHUB_ENV"
+
+      - name: Subir a Cloudflare R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          aws s3 cp "$BACKUP_FILE" "s3://$R2_BUCKET/db/$BACKUP_FILE" --endpoint-url "$R2_ENDPOINT"
+
+      - name: Borrar backups con más de 30 días
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          CUTOFF=$(date -u -d '30 days ago' +%Y-%m-%d)
+          aws s3 ls "s3://$R2_BUCKET/db/" --endpoint-url "$R2_ENDPOINT" | awk '{print $4}' | while read -r NAME; do
+            DATE=$(echo "$NAME" | sed -n 's/^nutriflow_\([0-9-]\{10\}\)_.*/\1/p')
+            if [ -n "$DATE" ] && [ "$DATE" \< "$CUTOFF" ]; then
+              echo "Borrando backup viejo: $NAME"
+              aws s3 rm "s3://$R2_BUCKET/db/$NAME" --endpoint-url "$R2_ENDPOINT"
+            fi
+          done
