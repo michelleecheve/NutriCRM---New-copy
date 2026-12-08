@@ -256,6 +256,14 @@ deleted_at (timestamptz, default now()), deleted_by (uuid)
 ```
 > 🆕 Agregada 2026-12 (`supabase/01_trash.sql` ya ejecutado en Supabase, 14 triggers verificados): cada fila borrada de patients, evaluations, measurements, bioimpedancia_measurements, dietary_evaluations, somatotypes, menus, menu_templates, menu_references, menu_recommendations, patient_digital_tracking, patient_files, appointments e invoices se copia aquí vía trigger `BEFORE DELETE` (`trash_capture`), incluyendo borrados en cascada. Se restaura con la función RPC `restore_trash(p_ids uuid[])`. RLS: cada usuario solo ve/borra lo suyo (`owner_id = auth.uid()`); el cliente no inserta, solo el trigger. Borrar de `trash` = eliminación permanente.
 
+### `row_history` (historial de cambios)
+```
+id (uuid, PK), source_table (text), row_id (text), row_data (jsonb, versión ANTERIOR),
+owner_id (uuid), patient_id (uuid), evaluation_id (uuid),
+changed_at (timestamptz, default now()), changed_by (uuid)
+```
+> 🆕 Agregada 2026-12 [PENDIENTE — ejecutar `supabase/02_history.sql` en el SQL Editor del Dashboard]: trigger `BEFORE UPDATE` (`history_capture`) en patients, evaluations, measurements, bioimpedancia_measurements y dietary_evaluations (somatotipos y menús NO incluidos). Guarda la versión anterior de la fila y conserva solo las últimas 20 por fila; ignora updates que no cambian nada. Se restaura con la RPC `restore_history_version(p_id uuid)`. RLS: solo lectura para el dueño (`owner_id = auth.uid()`). Los menús NO están incluidos todavía. UI: pestaña "Historial de cambios" en `pages/Trash.tsx` (`components/HistoryPanel.tsx`).
+
 ---
 
 ## Arquitectura y patrones

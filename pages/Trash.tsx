@@ -3,6 +3,7 @@ import { Trash2, Search, ArrowLeft, RotateCcw, FolderOpen, AlertTriangle, Loader
 import { supabaseService } from '../services/supabaseService';
 import { authStore } from '../services/authStore';
 import { store } from '../services/store';
+import { HistoryPanel } from '../components/HistoryPanel';
 
 type TrashItem = {
   id: string;
@@ -53,6 +54,30 @@ const itemDetail = (i: TrashItem): string => {
 };
 
 export const Trash: React.FC = () => {
+  const [tab, setTab] = useState<'deleted' | 'history'>('deleted');
+  return (
+    <div>
+      <div className="max-w-5xl mx-auto px-4 md:px-8 pt-4 md:pt-8">
+        <div className="inline-flex p-1 rounded-xl bg-slate-100 gap-1">
+          {([['deleted', 'Eliminados'], ['history', 'Historial de cambios']] as const).map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => setTab(key)}
+              className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
+                tab === key ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {tab === 'deleted' ? <TrashPanel /> : <HistoryPanel />}
+    </div>
+  );
+};
+
+const TrashPanel: React.FC = () => {
   const [items, setItems] = useState<TrashItem[]>([]);
   const [patientNames, setPatientNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);

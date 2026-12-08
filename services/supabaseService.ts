@@ -845,6 +845,46 @@ export const supabaseService = {
     return (data as number) ?? 0;
   },
 
+  // ─── Historial de cambios (row_history) ────────────────────────────────────
+
+  async getHistorySummary() {
+    const { data, error } = await supabase
+      .from('row_history')
+      .select('patient_id, changed_at')
+      .order('changed_at', { ascending: false })
+      .limit(5000);
+    if (error) throw error;
+    return (data || []) as Array<{ patient_id: string | null; changed_at: string }>;
+  },
+
+  async getHistoryForPatient(patientId: string) {
+    const { data, error } = await supabase
+      .from('row_history')
+      .select('id, source_table, row_id, row_data, evaluation_id, changed_at')
+      .eq('patient_id', patientId)
+      .order('changed_at', { ascending: false });
+    if (error) throw error;
+    return (data || []) as Array<{
+      id: string; source_table: string; row_id: string; row_data: any;
+      evaluation_id: string | null; changed_at: string;
+    }>;
+  },
+
+  // Filas actuales (para comparar contra las versiones del historial)
+  async getCurrentRows(table: string, ids: string[]) {
+    if (ids.length === 0) return {} as Record<string, any>;
+    const { data, error } = await supabase.from(table).select('*').in('id', ids);
+    if (error) throw error;
+    const out: Record<string, any> = {};
+    (data || []).forEach((r: any) => { out[r.id] = r; });
+    return out;
+  },
+
+  async restoreHistoryVersion(id: string) {
+    const { error } = await supabase.rpc('restore_history_version', { p_id: id });
+    if (error) throw error;
+  },
+
   async purgeTrashItems(items: Array<{ id: string; source_table: string; row_data: any }>) {
     // 1. Borrar archivos físicos del Storage (solo patient_files)
     const paths = items
